@@ -1,38 +1,35 @@
-# GHDL — Graph Harness Development Lifecycle
+# GHDL 3.0.0 — Graph Harness Development Lifecycle
 
-GHDL 2.3.0 is a lightweight, tool-agnostic workflow for planning and delivering software changes as verifiable tasks with explicit dependencies and execution evidence.
+GHDL is a small, tool-agnostic workflow for planning, implementing, and verifying repository changes: a persistent backlog with explicit dependencies and evidence-based completion. The helper uses only the Python standard library; it does not call a model or access the network. GHDL defines and validates workflow state — it does not execute tasks, spawn agents, or guarantee parallel execution.
 
-## Adopt GHDL in a project
+## Install
 
-1. Copy **only** `AGENTS.md` and the complete `.ghdl/` directory into the target repository root.
-2. Treat both as generic, read-only framework distribution files. Do not add project-specific state to them or edit them during normal use.
-3. Run `python .ghdl/scripts/ghdl.py init`.
-4. GHDL creates all writable project state under `ghdl/`; no other release files are required. `AGENTS.md` remains the single authoritative process instruction.
+1. Copy `AGENTS.md` and the complete `.ghdl/` directory into the target repository root.
+2. Run `python .ghdl/scripts/ghdl.py init`.
+3. Complete `ghdl/PRODUCT.md` (outcome, users/workflows, boundaries, constraints, quality bar). If you find it unfilled, the agent will complete it itself per AGENTS.md.
+4. Give the requested change to the coding agent. `AGENTS.md` is the single source of truth for workflow, commands, transitions, and read boundaries — follow it when this file and it differ.
 
-The helpers use only the Python standard library. They do not call a model or access the network. The distribution files `AGENTS.md` and `.ghdl/` are portable framework assets and are read-only during project operation; helper commands write only under `ghdl/`.
+## Execution model
 
-## Project data layout
+Each work item has a `task.md` contract (scope, acceptance criteria, dependencies). When work starts, the helper creates one `run-state.md` containing the execution DAG, node statuses, attempts, checks, acceptance evidence, and blockers; that table is the single source of truth for progress. `BOARD.md` is generated from metadata — never edit it manually.
+
+## Project layout
 
 ```text
-ghdl/
-├── PRODUCT.md
-├── BOARD.md
-├── items/
-│   └── GHDL-YYYYMMDD-HH_mm_ss/
-│       ├── task.md
-│       ├── graph.md
-│       └── run-state.md
-└── archive/
-    ├── INDEX.md
-    └── GHDL-YYYYMMDD-HH_mm_ss/
-        ├── task.md
-        ├── graph.md
-        └── run-state.md
+AGENTS.md                         # process instruction (workflow, commands, boundaries)
+.ghdl/                            # read-only framework distribution; inspect only when maintaining GHDL itself
+  scripts/ghdl.py                 # standard-library state and board helper
+  templates/                      # PRODUCT.md, task.md, run-state.md
+ghdl/                             # all writable project state
+  PRODUCT.md                      # durable product direction
+  BOARD.md                        # generated Kanban view (never edit manually)
+  items/<ITEM-ID>/                # task.md + run-state.md per item
+  archive/INDEX.md                # routine archive discovery entry point
 ```
 
-An item is a self-contained directory. `task.md` is its source of truth; `graph.md` and `run-state.md` are created when the item is activated. Archiving moves the whole directory unchanged.
+## Commands
 
-## Helper commands
+All commands run from the repository root; use `python3` or `py -3` if `python` does not invoke Python 3.
 
 ```bash
 python .ghdl/scripts/ghdl.py init
@@ -41,31 +38,22 @@ python .ghdl/scripts/ghdl.py transition <ITEM-ID> READY
 python .ghdl/scripts/ghdl.py transition <ITEM-ID> IN_PROGRESS
 python .ghdl/scripts/ghdl.py transition <ITEM-ID> VERIFY
 python .ghdl/scripts/ghdl.py transition <ITEM-ID> DONE
-python .ghdl/scripts/ghdl.py archive
-python .ghdl/scripts/ghdl.py restore <ITEM-ID>
+python .ghdl/scripts/ghdl.py transition <ITEM-ID> BLOCKED --reason "Waiting for API contract"
+python .ghdl/scripts/ghdl.py next
 python .ghdl/scripts/ghdl.py board
 python .ghdl/scripts/ghdl.py validate
-python .ghdl/scripts/ghdl.py next
+python .ghdl/scripts/ghdl.py archive
+python .ghdl/scripts/ghdl.py restore <ITEM-ID>
 ```
 
-`archive` requires no ID. It checks every active task and moves all tasks whose incoming and outgoing `depends_on` relationships connect only to `DONE` or `CANCELLED` tasks. A task with no dependency relationships is eligible. The candidate's own status is not a separate condition.
+Command semantics, allowed transitions, and worktree rules are defined in AGENTS.md → Commands. `next` lists unblocked `READY` items in priority order; fix all `validate` errors before continuing.
 
-The helper updates `ghdl/archive/INDEX.md` automatically. Its simple format is one line per archived task:
+## Verify GHDL
 
-```text
-GHDL-YYYYMMDD-HH_mm_ss Task title
-```
-
-Item IDs are `GHDL-<creation date>-<HH_mm_ss>`, so they sort chronologically. If two items are created in the same second, the helper appends `-1`, then `-2`, ... until the ID is unique.
-
-The archive index is the only archive file permitted for routine LLM context discovery. Archived task directories must not be scanned unless historical details are necessary.
-
-## Verification when maintaining GHDL
+After changing the helper, templates, or instructions:
 
 ```bash
 python -c "from pathlib import Path; compile(Path('.ghdl/scripts/ghdl.py').read_text(encoding='utf-8'), 'ghdl.py', 'exec')"
 python -m unittest discover -s tests -v
 python .ghdl/scripts/ghdl.py validate
 ```
-
-See `AGENTS.md` for the complete lifecycle, constraints, and archive access restrictions.

@@ -1,353 +1,162 @@
 # GHDL — Graph Harness Development Lifecycle
 
-**GHDL Continuous Flow 2.3.0** is a lightweight, repository-first process for delivering software with AI agents and developers. It combines a persistent Kanban backlog with a small execution DAG for each selected work item. The process is model-, vendor-, editor-, and runtime-independent.
+GHDL is a lightweight, model-agnostic workflow for delivering repository changes as small, verifiable work items: a persistent Kanban backlog plus one execution plan per active item. This file is the **only process instruction**; follow it for every non-trivial change and do not skip lifecycle stages.
 
-This file is the **single authoritative process instruction**. Agents MUST follow it. Files in `.ghdl/templates/` are copy-only templates, not additional instructions.
+## Conventions
 
-**Distribution boundary:** to adopt GHDL in another repository, copy only this `AGENTS.md` and the complete `.ghdl/` directory. They are generic, portable, read-only framework assets during normal project operation. Never store project-specific state, reports, backlog items, or run evidence in either location. All generated and mutable project state belongs under `ghdl/`.
+- All commands run from the repo root via `python .ghdl/scripts/ghdl.py <command>` (use `python3` or `py -3` if `python` does not invoke Python 3). Lifecycle steps below name only the subcommand.
+- Item statuses: `BACKLOG`, `READY`, `IN_PROGRESS`, `VERIFY`, `DONE`, plus side states `BLOCKED`, `CANCELLED`.
+- Node statuses: `PENDING`, `READY`, `RUNNING`, `PASS`, `FAIL`, `BLOCKED`, `SKIPPED`.
 
-## 1. Non-negotiable operating rules
+## Invariants (always in force)
 
-1. **Do not skip lifecycle stages.** Follow the ordered procedure in this file for every non-trivial change.
-2. **Inspect before editing.** Inspect repository instructions, relevant source/tests/configuration, `git status`, and existing diffs before creating or changing files.
-3. **Preserve user work.** Never reset, clean, stash, checkout over, or overwrite unrelated user changes. Do not revert changes you did not make.
-4. **Backlog before implementation.** Every non-trivial request MUST exist as a work item in `ghdl/items/` before implementation begins.
-5. **One source of truth.** Work-item metadata in `task.md` is authoritative. `ghdl/BOARD.md` is a generated Kanban view; never edit it by hand.
-6. **Just-in-time planning.** Refine only the next useful slice. Do not decompose an entire product or epic upfront unless the user explicitly requests it.
-7. **One active item per worktree.** An item in `IN_PROGRESS` or `VERIFY` consumes the worktree's WIP slot. Do not start another item until it is `DONE` or `BLOCKED`. Parallel work requires separate Git worktrees/branches and non-overlapping file ownership.
-8. **Every active item has an execution graph.** Before implementation, create and populate its `graph.md` and `run-state.md` in the same item directory as `task.md`.
-9. **Dependencies are gates.** Never start an item while any declared dependency is not `DONE`. Never execute a graph node before all its dependencies are `PASS`.
-10. **Evidence, not claims.** A task, node, check, or acceptance criterion is complete only when its evidence is recorded. Never claim an unrun check passed.
-11. **Bound repair.** A failing node gets one initial attempt and at most two repair attempts. Then stop and report `BLOCKED` or `PARTIAL` with evidence.
-12. **No silent scope changes.** If evidence materially changes scope, behavior, architecture, risk, or acceptance criteria, update the item and graph and obtain user approval when the change exceeds the request.
-13. **No consequential action without approval.** Obtain explicit user approval before destructive data operations, production changes, permission/security changes, purchases, external communications, or other irreversible/external side effects.
-14. **Update persistent state before finishing.** Update the work item, execution records, and generated board. Validate the project state before reporting.
-15. **Report truthfully.** Use `DONE`, `PARTIAL`, or `BLOCKED`. Never convert an unverified or skipped step into success.
+1. **Preserve user work.** Never reset, clean, stash, overwrite, or revert unrelated changes; never perform destructive cleanup to make validation pass — preserve evidence and report the blocker instead.
+2. **Dependencies are hard gates.** An item becomes `READY`/`IN_PROGRESS` only when all its dependencies are `DONE`; a node becomes `READY`/`RUNNING`/`PASS` only when all its dependencies are `PASS`. `SKIPPED` never satisfies a dependency.
+3. **Evidence, not claims.** A node, check, or acceptance criterion is complete only with recorded evidence; never claim an unrun tool, worker, test, or command ran, and never report a check as passed unless it actually ran and passed.
+4. **Bound repairs.** One initial attempt plus at most two repair attempts per node (3 total). Then stop and report `BLOCKED`/`PARTIAL` with evidence; never weaken a test or completion predicate to force success.
+5. **Approval required** for destructive data operations, production deployment, permission/security changes, purchases, external communications, or other irreversible/external actions. Never infer approval from silence, previous approval, or tool availability.
+6. **No secrets in state files.** Never write secrets, credentials, or private user data into task/run files. When higher-priority safety instructions conflict with this process, follow them.
 
-## 2. Repository layout and ownership
+## Code quality (KISS · DRY · YAGNI)
+
+- **Keep solutions simple (KISS).** Prefer the simplest implementation that fully satisfies the requirements; avoid unnecessary abstractions, indirection, configuration options, frameworks, and architectural complexity, and do not solve hypothetical problems. When you have enough information, make a decision and execute — avoid overthinking, unnecessary analysis, and repetitive reasoning loops.
+- **Avoid duplication (DRY).** Reuse existing implementations, utilities, types, and established patterns where appropriate; keep each piece of knowledge in one authoritative place. Do not introduce duplicate functionality or parallel sources of truth.
+- **Implement only what is needed (YAGNI).** Implement only explicitly required functionality and what is necessary to satisfy acceptance criteria. No speculative features, future-proofing, unused extension points, unnecessary generalization, or work outside the agreed scope.
+- **Refactor proportionally.** Do not refactor unrelated code merely because it could be improved; make focused improvements only when they directly support the requested change, reduce complexity, or eliminate duplication without expanding scope.
+
+## Read boundaries
+
+- `.ghdl/` is a read-only framework distribution: do not list, traverse, glob, search, grep, index, open, or inspect it during ordinary work — use its documented CLI.
+- Do not browse `ghdl/archive/`. `ghdl/archive/INDEX.md` is the sole file permitted for routine archive discovery; follow entries into archived directories only when the user explicitly requests historical context or the task genuinely requires knowledge of a previous change.
+
+## Files and ownership
 
 ```text
-AGENTS.md                         # the only mandatory process instruction
-.ghdl/
-  scripts/ghdl.py                 # standard-library helper for state and board
+AGENTS.md                         # only process instruction
+.ghdl/                            # generic, read-only framework distribution
+  scripts/ghdl.py                 # standard-library state and board helper
   templates/
-    product.md                    # copied once to ghdl/PRODUCT.md
-    work-item.md                  # copied as task.md for each new item
-    graph.md                      # copied when an item is activated
-    run-state.md                  # copied when an item is activated
-ghdl/
-  PRODUCT.md                      # durable product goal and project constraints
-  BOARD.md                        # generated Kanban projection; do not edit manually
-  items/                          # active work items only; source of truth
-    GHDL-YYYYMMDD-HH_mm_ss/       # creation timestamp; -x suffix on same-second collisions
-      task.md                     # canonical metadata, scope, criteria, decisions
-      graph.md                    # execution DAG (created on activation)
-      run-state.md                # execution evidence (created on activation)
+    PRODUCT.md
+    task.md
+    run-state.md
+ghdl/                             # all writable project state
+  PRODUCT.md                      # durable product direction
+  BOARD.md                        # generated Kanban view — never edit manually
+  items/<ITEM-ID>/
+    task.md                       # canonical task contract and item metadata
+    run-state.md                  # one execution plan + statuses + evidence
   archive/
-    INDEX.md                      # ID + title only; maintained by the helper
-    GHDL-YYYYMMDD-HH_mm_ss/       # complete archived item directory
-      task.md
-      graph.md                    # when it existed
-      run-state.md                # when it existed
+    INDEX.md                      # only archive file for routine discovery
+    <ITEM-ID>/                    # archived item directory
 ```
 
-### Ownership rules
+## Lifecycle
 
-- `AGENTS.md` and `.ghdl/` are the portable GHDL installation and are read-only during project operation. Normal GHDL commands MUST NOT create, modify, or delete files there.
-- `ghdl/` is the project-local writable state directory. All generated output, backlog items, run evidence, and archives MUST stay beneath it.
-- `AGENTS.md` owns the process. Do not create extra process-instruction files.
-- `.ghdl/templates/` contains pristine blueprints only. Never put project state, task content, or execution results in `.ghdl/templates/`.
-- `ghdl/PRODUCT.md` describes durable product goals, users, boundaries, and constraints. Keep it concise and update it only when durable project direction changes.
-- Each `ghdl/items/<ID>/task.md` is the canonical record for one active backlog item: metadata, outcome, scope, acceptance criteria, dependencies, assumptions, and decisions.
-- `graph.md` and `run-state.md` live inside the same item directory as `task.md`. They are persistent execution evidence, not disposable temporary files.
-- `ghdl/BOARD.md` is generated from active item metadata by the helper script. Do not edit it manually or treat it as a second source of truth.
-- `ghdl/archive/INDEX.md` is a script-maintained inventory. Each non-empty line has exactly this form: `GHDL-YYYYMMDD-HH_mm_ss Task title`. Do not add brackets, statuses, summaries, or other fields.
-- The task directory is the unit of movement. Archiving moves the entire `ghdl/items/<ID>/` directory to `ghdl/archive/<ID>/` without editing its contents.
+### A. Discover
 
-## 3. Archive context boundary — mandatory
+Before changing files:
 
-Archived work is historical context, not active backlog.
+1. Read this file and any more-specific `AGENTS.md` governing target paths.
+2. Inspect repository structure, relevant source/tests/configuration, and project conventions; review existing diffs before editing.
+3. Run `git status --short --branch`; inspect staged, unstaged, and untracked changes (record when Git is unavailable). Exclude `.ghdl/` and `ghdl/archive/` from searches/inventories by default per Read boundaries.
+4. Read `ghdl/PRODUCT.md` and `ghdl/BOARD.md` when present; for resumed work, read the relevant task and run state. If `PRODUCT.md` still contains template placeholders (unfilled sections), complete it from repository evidence — or ask the user for the product outcome, users/workflows, boundaries, constraints, and quality bar — before starting implementation.
+5. Identify verification commands from manifests and existing automation — do not guess.
+6. Record findings and pre-existing changes in the task or run state; create or update a work item in `ghdl/items/` (stage B) before implementation.
 
-- During normal repository discovery and task execution, **NEVER scan, traverse, enumerate, search, glob, or read archived task directories** under `ghdl/archive/`.
-- The only archive file permitted for routine awareness is `ghdl/archive/INDEX.md`. It may be read to know which historical task IDs and titles exist.
-- Reading the index does not authorize opening any archived task directory.
-- Read an archived task's files only when the user explicitly references that task, or when concrete historical details are necessary to investigate or implement the current request.
-- When archive content is needed, use `INDEX.md` to identify the relevant ID, then inspect only that task directory and only the files necessary. Never load the entire archive.
-- Do not use archive contents as part of normal active-task discovery, planning, or dependency resolution.
-- **Never manually move task directories into or out of the archive.** Use the helper commands below.
-- **Never manually create, edit, sort, or maintain `INDEX.md`.** The Python helper reads the title from the task metadata and updates the index during `archive` and `restore` operations.
+If `ghdl/` is missing, run `init`; initialization preserves existing project files.
 
-### Archiving eligibility
+### B. Intake and refine
 
-The helper determines eligibility using one rule only:
+- Search `ghdl/items/` for an existing item representing the outcome; update it rather than creating a duplicate.
+- Otherwise: `new --title "..." --type <feature|bug|refactor|chore|spike> --priority P0..P3`.
+- Define an observable outcome, bounded scope, exclusions, constraints, assumptions, and unique, objectively verifiable acceptance criteria (`AC-1`, ...). Use only `- AC-1: description` in new tasks — checkbox syntax is invalid; completion evidence belongs only in `run-state.md`.
+- Move `BACKLOG → READY` only when scope and acceptance criteria are clear, dependencies are explicit and `DONE` (invariant 2), and the item fits one focused implementation/verification cycle. Split oversized items into independently valuable slices.
 
-> Every dependency relationship involving the candidate task must connect it to a task whose status is `DONE` or `CANCELLED`.
+### C. Select and claim
 
-This checks both directions of `depends_on`: the candidate's prerequisites and active items that depend on the candidate. A task with no `depends_on` relationships is eligible. The candidate's own status is not an additional eligibility condition. Parent/grouping links are not dependency relationships for this check.
+1. Run `validate`.
+2. Run `next`; choose the highest-priority unblocked `READY` item (`P0` → `P3`). Record why when choosing another.
+3. Confirm dependencies are `DONE` (invariant 2) and the worktree WIP slot is free — one active item per worktree; parallel work requires separate Git worktrees/branches with non-overlapping file ownership.
+4. Claim exactly one item: `transition <ITEM-ID> IN_PROGRESS`. This creates `run-state.md` from the template; existing files are never overwritten.
 
-Run:
+Do not start an unrefined `BACKLOG` item. If no safe `READY` item exists, refine the next useful slice or report the blocker.
 
-```bash
-python .ghdl/scripts/ghdl.py archive
-```
+### D. Plan and implement
 
-Do not pass an item ID. The helper checks all active items, archives every eligible item, leaves ineligible items in place with reasons, updates `archive/INDEX.md` from each task's metadata title, and regenerates `BOARD.md`. Index lines are `ID Title`, with no square brackets. No LLM-generated summary or manual index update is required.
+Before implementation, populate the execution plan in `run-state.md` as a compact state table plus one section per node. The state table (the only machine-parsed part) MUST define:
 
-To restore one item:
+`Node | Type | Depends on | Status | Attempts`
 
-```bash
-python .ghdl/scripts/ghdl.py restore <ITEM-ID>
-```
+Descriptive fields — `Goal`, `Inputs`, `Outputs`, `Done when`, `Evidence`, `Blocker` — live in a `### <NODE ID>` section under `## Execution plan and status`, one `- Field: value` bullet each. Keep the state table cells short; put long evidence text in the node sections, not the table.
 
-The helper moves the complete item directory back to `items/` and removes its index entry.
+- IDs are unique and stable. Required types: `inspect`, `implement`, `verify`, `review`; add `design` or `human_gate` only when useful.
+- The plan is a DAG: every dependency exists, no cycles, each node has a concrete completion predicate; dependencies follow invariant 2 (`SKIPPED` never satisfies a dependency). Keep one row per meaningful outcome, dependency, risk boundary, or verification predicate — not per command.
+- Begin statuses at `PENDING`, attempts at `0`. Set `RUNNING` and increment attempts before executing; bound repairs per invariant 4.
+- Plan just in time: refine only the next useful deliverable; do not decompose an entire product upfront unless requested.
+- After meaningful changes, inspect the diff and record outputs/evidence (invariant 3). When new evidence changes the plan, update the task, increment the run-state revision, and explain why; obtain approval (invariant 5) before materially expanding scope.
+- If new facts invalidate downstream work, stop affected nodes, revise the plan, and resume from the earliest invalidated node.
 
-## 4. Mandatory lifecycle — execute in this order
+### E. Verify and review
 
-### Stage 0 — Discover current repository state
+Move `IN_PROGRESS → VERIFY` only when every `inspect`, `design`, `implement`, and `human_gate` node is `PASS` with evidence (invariant 3).
 
-Before changing anything:
+Run applicable checks in this order: 1) focused tests; 2) relevant regression/broader tests; 3) build, type-check, lint, static analysis; 4) manual/integration checks required by acceptance criteria; 5) final diff review. For each check record the exact command/procedure, result (`PASS`, `FAIL`, `BLOCKED`, or `N/A`), and evidence (invariant 3) — explain every `BLOCKED`/`N/A`. Mark an acceptance criterion `PASS` in the run-state evidence table only when proven.
 
-1. Read this `AGENTS.md` and any more specific `AGENTS.md` files governing the target paths.
-2. Inspect the repository structure and relevant implementation, tests, build files, configuration, and project conventions.
-3. Run `git status --short --branch` and inspect relevant staged, unstaged, and untracked changes. Preserve unrelated changes.
-4. Read `ghdl/PRODUCT.md` and `ghdl/BOARD.md` when present. Read the relevant active `task.md`, `graph.md`, and `run-state.md` when continuing work.
-5. You may read `ghdl/archive/INDEX.md` for historical awareness, but do not inspect archive task folders unless historical details are required.
-6. Identify available deterministic verification commands. Do not guess command names; inspect build manifests and existing automation.
-7. Record relevant findings and existing changes in the work item or run state before implementation.
+The `verify` and `review` nodes are the verification/review gates; do not add a second gate ledger. `VERIFY → DONE` only when:
 
-If `ghdl/` does not exist, initialize it using Section 5. Never overwrite an existing project file during initialization.
+- every node is `PASS` with evidence (invariant 3);
+- every acceptance criterion has `PASS` evidence;
+- every required check passed, and every assessed optional check is `PASS` or justified `N/A`;
+- the `review` node confirms the complete diff has no unresolved critical issue, unrelated changes, or unsupported claims.
 
-### Stage 1 — Intake and backlog capture
+If verification fails, return to `IN_PROGRESS`, repair within the retry limit (invariant 4), then repeat verification. If safe completion is impossible, use `BLOCKED` and preserve evidence.
 
-Translate the user's request into one or more work items before implementation.
+### F. Complete and reassess
 
-- Search active `ghdl/items/` for an existing item that already represents the requested outcome. Update that item instead of creating a duplicate.
-- Otherwise create a new item with the helper command in Section 5.
-- Record the desired observable outcome, scope, relevant context, constraints, and checkable acceptance criteria.
-- Record assumptions as assumptions. Ask only when missing information materially affects safety, externally visible behavior, architecture, or scope. Otherwise choose a reversible assumption and record it.
-- Do not turn every implementation step into a backlog item. Items represent independently valuable outcomes, not shell commands or individual edits.
+- Run `transition <ITEM-ID> DONE`; the helper enforces completion and regenerates `BOARD.md`.
+- Do not edit item status metadata directly; update task, run state, and the generated board before finishing, and run `validate` before reporting. A `DONE` item is terminal; create a new item for follow-up work.
+- After completion or blocking, record discoveries and create follow-up items when needed — do not silently expand a completed task.
+- Stop after delivering the requested outcome; do not pull unrelated backlog work unless requested.
 
-### Stage 2 — Refine the next deliverable
-
-Move an item from `BACKLOG` to `READY` only when:
-
-1. The outcome is specific and observable.
-2. Scope is bounded, with relevant exclusions recorded.
-3. It is a deliverable vertical slice whenever practical.
-4. It has uniquely identified, objectively checkable acceptance criteria (`AC-1`, `AC-2`, ...).
-5. All dependencies are explicit and already `DONE`; the dependency graph is acyclic.
-6. Required inputs and decisions are available; material uncertainty is not hidden in assumptions.
-7. The item is small enough to implement, verify, and review in one focused agent run. Otherwise split it and keep a parent only as a grouping item.
-
-Do not estimate story points, create artificial sprint boundaries, or require a complete product plan. Refine the next item only when it is likely to be pulled.
-
-### Stage 3 — Select and claim work
-
-1. Run `python .ghdl/scripts/ghdl.py validate`.
-2. Run `python .ghdl/scripts/ghdl.py next` and inspect the `READY` candidates.
-3. Select the highest-priority unblocked item (`P0`, then `P1`, `P2`, `P3`). Use user priority and project context to break ties.
-4. Confirm every dependency is `DONE` and the WIP slot is free.
-5. Claim exactly one item:
-
-   `python .ghdl/scripts/ghdl.py transition <ITEM-ID> IN_PROGRESS`
-
-   The helper creates `graph.md` and `run-state.md` directly inside `ghdl/items/<ITEM-ID>/` from pristine templates. It must not overwrite existing run records.
-
-6. If no item is `READY`, refine the next useful backlog item. Do not start directly from an unrefined `BACKLOG` item.
-
-### Stage 4 — Create the execution contract and DAG
-
-Before editing implementation files, populate:
-
-- `ghdl/items/<ITEM-ID>/graph.md`
-- `ghdl/items/<ITEM-ID>/run-state.md`
-
-The graph MUST:
-
-- contain unique, stable node IDs;
-- include `inspect`, `implement`, `verify`, and `review` node types (add `design` or `human_gate` when needed);
-- state each node's observable goal, dependencies, inputs, outputs, and completion predicate;
-- form a directed acyclic graph;
-- remain small: one node per meaningful output, dependency, risk boundary, or verification predicate — never one node per shell command.
-
-The run-state table MUST mirror every graph node exactly and record status, attempt count, and evidence. Initial node status is `PENDING`. The run record MUST capture repository findings, verification commands, acceptance evidence, decisions, and blockers.
-
-### Stage 5 — Implement in dependency order
-
-1. Start only nodes whose dependencies are all `PASS`.
-2. Mark a node `RUNNING` before executing it. Record its attempt count.
-3. Make only changes required by the work item. Keep file ownership disjoint when using multiple agents.
-4. After each meaningful change, inspect the diff and update run state with outputs and evidence.
-5. Mark a node `PASS` only after its completion predicate is evidenced. Mark failures `FAIL`; use `BLOCKED` only when progress cannot safely continue. `SKIPPED` never satisfies a dependency.
-6. If new facts invalidate the plan, stop affected downstream nodes, explain the invalidated assumption, revise the item/graph, increment graph revision, and resume from the earliest invalidated node. Obtain approval before materially expanding scope.
-7. For each failed node, allow at most two repair attempts after the initial attempt. If still failing, stop; do not weaken tests or predicates to force success.
-
-### Stage 6 — Enter verification
-
-Move `IN_PROGRESS` to `VERIFY` only after implementation is complete:
-
-1. Every `inspect`, `design`, `implement`, and `human_gate` node is `PASS` with evidence.
-2. The run-state `Implementation` gate is `PASS` with evidence.
-3. The helper accepts the transition:
-
-   `python .ghdl/scripts/ghdl.py transition <ITEM-ID> VERIFY`
-
-If any condition is unmet, remain `IN_PROGRESS` or move to `BLOCKED`.
-
-### Stage 7 — Verify and review
-
-Run verification in this order, adapting only when a category is genuinely irrelevant:
-
-1. Focused tests for changed behavior.
-2. Relevant broader or regression tests.
-3. Build, type-check, lint, static analysis, or equivalent checks.
-4. Manual/integration checks required by acceptance criteria.
-5. Final diff review against scope and acceptance criteria.
-
-For every check, record the exact command, result, and useful output. Outcomes are `PASS`, `FAIL`, `BLOCKED`, or `N/A` (with a reason). Map every acceptance criterion to evidence; mark its checkbox `[x]` only when proven. Set Verification/Review gates to `PASS` only with evidence.
-
-If verification fails, return the item to `IN_PROGRESS` using the helper, repair within the retry limit, and repeat verification. If it cannot be resolved safely, move it to `BLOCKED` and preserve evidence.
-
-### Stage 8 — Complete and persist the result
-
-An item may move from `VERIFY` to `DONE` only when:
-
-1. Every acceptance criterion is checked and has corresponding `PASS` evidence.
-2. `Implementation`, `Verification`, and `Review` gates are `PASS` with evidence.
-3. Every graph node is `PASS` with evidence.
-4. No required check is `FAIL` or `BLOCKED`; every `N/A` has a concrete reason.
-5. The final diff contains no unrelated or unexplained changes.
-6. Run-state final status is `DONE`.
-7. `python .ghdl/scripts/ghdl.py validate` succeeds.
-
-Then run:
-
-`python .ghdl/scripts/ghdl.py transition <ITEM-ID> DONE`
-
-The helper enforces the transition and regenerates `ghdl/BOARD.md`. It detects the current Git branch as the WIP key; pass `--worktree <KEY>` only when branch detection is unavailable or detached worktrees need distinct labels. Do not edit status metadata directly.
-
-### Stage 9 — Reassess the backlog
-
-After each completed or blocked item:
-
-1. Review discoveries, decisions, and remaining work.
-2. Add follow-up items for newly discovered requirements, defects, or necessary cleanup. Do not silently expand the completed item.
-3. Update `ghdl/PRODUCT.md` only when durable product goals, constraints, or boundaries changed.
-4. Reorder priorities only when evidence or user direction justifies it.
-5. Regenerate the board and run validation.
-6. Stop after the requested outcome is delivered. Do not automatically pull unrelated backlog work.
-
-## 5. Project initialization and helper commands
-
-The helpers use only the Python standard library. They do not call a model, access the network, or modify application source files. Run commands from the repository root; use `python`, `python3`, or `py -3` as appropriate.
-
-### Adopt, initialize, or upgrade a project
-
-Copy this `AGENTS.md` and the complete `.ghdl/` directory into the target project root. Do not copy this release's `ghdl/` project data into an adopting project. Then run:
+## Commands
 
 ```bash
 python .ghdl/scripts/ghdl.py init
-```
-
-`init` creates missing `ghdl/` directories, creates `archive/INDEX.md` if missing, copies `PRODUCT.md` from the template only when absent, and regenerates `BOARD.md`.
-
-### Create a backlog item
-
-```bash
-python .ghdl/scripts/ghdl.py new --title "Add user sign-in" --type feature --priority P1
-```
-
-Optional arguments: `--parent <ITEM-ID>`, `--depends-on <ID,ID,...>`, and `--id-suffix N` (advanced). The command allocates `GHDL-YYYYMMDD-HH_mm_ss` from the creation time, so IDs sort chronologically; if two items are created in the same second it appends `-1`, then `-2`, ... until unique. Complete the item body and define measurable acceptance criteria before moving it to `READY`.
-
-Allowed types: `feature`, `bug`, `refactor`, `chore`, `spike`. Priorities: `P0` (urgent), `P1` (high), `P2` (normal), `P3` (low).
-
-### Move an item through the workflow
-
-```bash
+python .ghdl/scripts/ghdl.py new --title "..." --type feature --priority P2
 python .ghdl/scripts/ghdl.py transition <ITEM-ID> READY
 python .ghdl/scripts/ghdl.py transition <ITEM-ID> IN_PROGRESS
 python .ghdl/scripts/ghdl.py transition <ITEM-ID> VERIFY
 python .ghdl/scripts/ghdl.py transition <ITEM-ID> DONE
+python .ghdl/scripts/ghdl.py transition <ITEM-ID> BLOCKED --reason "..."
+python .ghdl/scripts/ghdl.py next
+python .ghdl/scripts/ghdl.py board
+python .ghdl/scripts/ghdl.py validate
+python .ghdl/scripts/ghdl.py archive
+python .ghdl/scripts/ghdl.py restore <ITEM-ID>
 ```
 
-`IN_PROGRESS` creates `graph.md` and `run-state.md` inside the item directory. Existing run files are never overwritten.
+- `next` — lists `READY` items whose dependencies are `DONE`.
+- `board` — regenerates `BOARD.md` from metadata.
+- `validate` — checks metadata, dependencies, cycles, WIP, the execution DAG, evidence, and board consistency; fix all errors before continuing.
+- `archive` — takes no ID; archives every item whose incoming/outgoing `depends_on` relationships connect only to `DONE`/`CANCELLED` items (the candidate's own status is not a separate condition). Updates `archive/INDEX.md` automatically using `ITEM-ID Title` lines, without brackets.
+- `restore <ID>` — moves one archived item back to `items/` and removes its index entry.
 
-Use `BLOCKED` with a reason when progress cannot continue:
+Allowed item transitions:
 
-```bash
-python .ghdl/scripts/ghdl.py transition <ITEM-ID> BLOCKED --reason "Waiting for API contract"
-```
-
-A blocked item can return only to its recorded previous state, with a reason explaining blocker resolution:
-
-```bash
-python .ghdl/scripts/ghdl.py transition <ITEM-ID> <PREVIOUS-STATE> --reason "Blocker resolved: ..."
-```
-
-Allowed transitions:
-
-| Current state       | Allowed next state                               |
+| Current             | Allowed next                                     |
 | ------------------- | ------------------------------------------------ |
 | `BACKLOG`           | `READY`, `BLOCKED`, `CANCELLED`                  |
 | `READY`             | `BACKLOG`, `IN_PROGRESS`, `BLOCKED`, `CANCELLED` |
 | `IN_PROGRESS`       | `VERIFY`, `BLOCKED`                              |
 | `VERIFY`            | `IN_PROGRESS`, `DONE`, `BLOCKED`                 |
-| `BLOCKED`           | Recorded previous state, or `CANCELLED`          |
-| `DONE`, `CANCELLED` | Terminal; create a new item for new work         |
+| `BLOCKED`           | recorded previous state, or `CANCELLED`          |
+| `DONE`, `CANCELLED` | terminal                                         |
 
-### Inspect and validate
+A blocked item needs `--reason` when blocked and when resumed. The helper detects the Git branch as the worktree key; use `--worktree <KEY>` only when branch detection is unavailable or a distinct worktree label is required.
 
-```bash
-python .ghdl/scripts/ghdl.py next
-python .ghdl/scripts/ghdl.py board
-python .ghdl/scripts/ghdl.py validate
-```
+## Maintaining GHDL
 
-- `next` lists `READY` items in priority order whose dependencies are `DONE`.
-- `board` regenerates the Kanban view from active item metadata, including per-worktree WIP.
-- `validate` checks active metadata, IDs, dependency references/cycles, per-worktree WIP, run artifacts, state gates, and board consistency. It does not enumerate archived task folders.
-
-## 6. Kanban and backlog rules
-
-- `BACKLOG` — captured, but not sufficiently refined or not selected.
-- `READY` — bounded, independently deliverable, acceptance criteria are checkable, and dependencies are complete.
-- `IN_PROGRESS` — claimed and actively implemented; execution DAG and run state exist.
-- `VERIFY` — implementation gate passed; verification and review are in progress.
-- `BLOCKED` — cannot proceed; blocker and prior state are recorded.
-- `DONE` — all acceptance criteria and gates have evidence.
-- `CANCELLED` — explicitly abandoned; not equivalent to `DONE`.
-
-Prefer vertical slices that deliver observable user value. Keep tasks small enough for one focused implementation/verification cycle. Use `parent` to group related items; use `depends_on` only for genuine prerequisites. Do not create sprint containers, story points, velocity tracking, mandatory ceremonies, artificial deadlines, or full upfront plans.
-
-Default WIP limit is one item in `IN_PROGRESS` or `VERIFY` per worktree. Parallel work requires separate Git worktrees/branches, different READY items, and non-overlapping write ownership. Do not let multiple agents edit the same item, board, or shared files concurrently.
-
-## 7. Graph contract and evidence rules
-
-Every graph node MUST define ID, type, goal, dependencies, inputs, outputs, and completion predicate. Run state MUST define status, attempts, and evidence.
-
-Node statuses:
-
-- `PENDING` — not started.
-- `READY` — all dependencies are `PASS`.
-- `RUNNING` — currently executing.
-- `PASS` — completion predicate met with recorded evidence.
-- `FAIL` — attempted and failed.
-- `BLOCKED` — cannot safely proceed.
-- `SKIPPED` — intentionally not run; never satisfies a dependency.
-
-A graph is valid only if dependencies form a DAG, every dependency references an existing node, IDs are unique, and every non-root node waits for its dependencies. Increment graph revision whenever the graph changes and record why. Evidence may be a command and exit code, test result, relevant log excerpt, changed artifact path, explicit human decision, or reproducible manual observation. "Implemented" or "looks good" is not evidence.
-
-## 8. Safety and runtime limitations
-
-- Never infer human approval from silence, prior approval, or tool availability.
-- If the runtime cannot run a check, record `BLOCKED` with the exact limitation.
-- Do not claim an agent, worker, tool, test, or command ran unless it actually did.
-- Do not write secrets, credentials, or private user data into work items or run artifacts.
-- Do not perform destructive cleanup to make validation pass. Preserve evidence and report the blocker.
-
-## 9. Maintaining and testing GHDL itself
-
-When changing the helper or templates, run:
+After changing the helper, templates, or instructions, run all of:
 
 ```bash
 python -c "from pathlib import Path; compile(Path('.ghdl/scripts/ghdl.py').read_text(encoding='utf-8'), 'ghdl.py', 'exec')"
@@ -355,17 +164,6 @@ python -m unittest discover -s tests -v
 python .ghdl/scripts/ghdl.py validate
 ```
 
-Do not report a helper change as verified unless these commands actually ran. If a command cannot run, state why.
+## Final report
 
-## 10. Required final response
-
-End every GHDL task with a concise report containing:
-
-- **Status:** `DONE`, `PARTIAL`, or `BLOCKED`.
-- **Delivered:** observable outcome and key paths changed.
-- **Acceptance:** each criterion met/unmet with evidence.
-- **Verification:** exact commands and actual results; list checks not run.
-- **Backlog:** follow-up items or blockers.
-- **Risks:** remaining risks, assumptions, or required human decisions.
-
-The reported status MUST be no stronger than the evidence. `DONE` means every required acceptance criterion is proven. `PARTIAL` means useful work was completed but something remains unverified or unmet. `BLOCKED` means safe progress could not continue.
+End each GHDL task with: **Status** (`DONE`/`PARTIAL`/`BLOCKED`, never stronger than the evidence; never turn skipped or unverified work into success) · **Delivered** (outcome and key paths) · **Acceptance** (criteria met/unmet + evidence) · **Verification** (exact commands, actual results; list checks not run) · **Backlog** (follow-ups or blockers) · **Risks** (remaining risks, assumptions, required human decisions).

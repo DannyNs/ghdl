@@ -27,8 +27,8 @@
 
 ## Quality bar
 
-<!-- Define the qualities that must remain true as the product evolves. -->
+<!-- Qualities that must remain true as the product evolves. -->
 
 ## Current direction
 
-<!-- State the current focus. Keep this short; delivery details belong in backlog items. -->
+<!-- Keep this short. Delivery details belong in work items. -->
