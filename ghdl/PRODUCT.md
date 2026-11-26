@@ -29,7 +29,7 @@ Provide a lightweight, tool-agnostic development process that lets humans and AI
 
 ## Constraints
 
-- Technical: Python standard library only; Markdown and JSON metadata remain inspectable in Git.
+- Technical: Node >= 18 built-ins only (zero runtime dependencies); Markdown and JSON metadata remain inspectable in Git.
 - Operational: one active item per worktree by default; state survives model/session changes.
 - Security/privacy: no secrets or private user data in project artifacts; consequential actions require explicit approval.
 - Interoperability: usable by different LLM providers, IDE assistants, terminal agents, and humans.

@@ -1,6 +1,6 @@
 # GHDL Kanban board
 
-> Generated from `ghdl/items/<ID>/task.md` metadata by `.ghdl/scripts/ghdl.py`. Do not edit manually.
+> Generated from `ghdl/items/<ID>/task.md` metadata by `ghdl`. Do not edit manually.
 > Work-item directories are the source of truth.
 
 ## Work in progress by worktree
@@ -31,7 +31,10 @@ _No items._
 
 ## DONE
 
-_No items._
+| ID | Item | Priority | Type | Parent | Depends on | Owner | Worktree |
+|---|---|---:|---|---|---|---|---|
+| [GHDL-20261126-11_35_38](items/GHDL-20261126-11_35_38/task.md) | Convert GHDL into an installable Node package with a global ghdl command | P1 | feature | — | — | agent | main |
+| [GHDL-20261126-12_57_27](items/GHDL-20261126-12_57_27/task.md) | Prepare repository as a proper GitHub repo — cleanup and push-ready | P1 | chore | — | — | agent | main |
 
 ## CANCELLED
 
