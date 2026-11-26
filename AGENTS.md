@@ -4,7 +4,7 @@ GHDL is a lightweight, model-agnostic workflow for delivering repository changes
 
 ## Conventions
 
-- All commands run from the repo root via `python .ghdl/scripts/ghdl.py <command>` (use `python3` or `py -3` if `python` does not invoke Python 3). Lifecycle steps below name only the subcommand.
+- All commands run from the repo root as `ghdl <command>` (the globally installed Node CLI; no per-repo framework copy exists). Lifecycle steps below name only the subcommand.
 - Item statuses: `BACKLOG`, `READY`, `IN_PROGRESS`, `VERIFY`, `DONE`, plus side states `BLOCKED`, `CANCELLED`.
 - Node statuses: `PENDING`, `READY`, `RUNNING`, `PASS`, `FAIL`, `BLOCKED`, `SKIPPED`.
 
@@ -16,6 +16,7 @@ GHDL is a lightweight, model-agnostic workflow for delivering repository changes
 4. **Bound repairs.** One initial attempt plus at most two repair attempts per node (3 total). Then stop and report `BLOCKED`/`PARTIAL` with evidence; never weaken a test or completion predicate to force success.
 5. **Approval required** for destructive data operations, production deployment, permission/security changes, purchases, external communications, or other irreversible/external actions. Never infer approval from silence, previous approval, or tool availability.
 6. **No secrets in state files.** Never write secrets, credentials, or private user data into task/run files. When higher-priority safety instructions conflict with this process, follow them.
+7. **Confirm and clarify with the user.** Before starting implementation of any item, you MUST present its task contract (outcome, scope, acceptance criteria) to the user and ask whether the task is properly defined; wait for an explicit affirmative answer before claiming it (`transition <ITEM-ID> IN_PROGRESS`). Never infer confirmation from silence or prior approval. At any stage, if anything in the request, scope, constraints, or acceptance criteria is unclear, ambiguous, or has multiple plausible interpretations, you MUST stop and ask a clarifying question — never guess or silently pick an interpretation.
 
 ## Code quality (KISS · DRY · YAGNI)
 
@@ -26,19 +27,13 @@ GHDL is a lightweight, model-agnostic workflow for delivering repository changes
 
 ## Read boundaries
 
-- `.ghdl/` is a read-only framework distribution: do not list, traverse, glob, search, grep, index, open, or inspect it during ordinary work — use its documented CLI.
+- The GHDL framework ships in the installed `ghdl` npm package (single script + templates); repositories carry no framework copy. Never edit installed package files to make validation pass — report the blocker instead.
 - Do not browse `ghdl/archive/`. `ghdl/archive/INDEX.md` is the sole file permitted for routine archive discovery; follow entries into archived directories only when the user explicitly requests historical context or the task genuinely requires knowledge of a previous change.
 
 ## Files and ownership
 
 ```text
-AGENTS.md                         # only process instruction
-.ghdl/                            # generic, read-only framework distribution
-  scripts/ghdl.py                 # standard-library state and board helper
-  templates/
-    PRODUCT.md
-    task.md
-    run-state.md
+AGENTS.md                         # only process instruction (copied by `ghdl init`)
 ghdl/                             # all writable project state
   PRODUCT.md                      # durable product direction
   BOARD.md                        # generated Kanban view — never edit manually
@@ -58,7 +53,7 @@ Before changing files:
 
 1. Read this file and any more-specific `AGENTS.md` governing target paths.
 2. Inspect repository structure, relevant source/tests/configuration, and project conventions; review existing diffs before editing.
-3. Run `git status --short --branch`; inspect staged, unstaged, and untracked changes (record when Git is unavailable). Exclude `.ghdl/` and `ghdl/archive/` from searches/inventories by default per Read boundaries.
+3. Run `git status --short --branch`; inspect staged, unstaged, and untracked changes (record when Git is unavailable). Exclude `ghdl/archive/` from searches/inventories by default per Read boundaries.
 4. Read `ghdl/PRODUCT.md` and `ghdl/BOARD.md` when present; for resumed work, read the relevant task and run state. If `PRODUCT.md` still contains template placeholders (unfilled sections), complete it from repository evidence — or ask the user for the product outcome, users/workflows, boundaries, constraints, and quality bar — before starting implementation.
 5. Identify verification commands from manifests and existing automation — do not guess.
 6. Record findings and pre-existing changes in the task or run state; create or update a work item in `ghdl/items/` (stage B) before implementation.
@@ -77,7 +72,7 @@ If `ghdl/` is missing, run `init`; initialization preserves existing project fil
 1. Run `validate`.
 2. Run `next`; choose the highest-priority unblocked `READY` item (`P0` → `P3`). Record why when choosing another.
 3. Confirm dependencies are `DONE` (invariant 2) and the worktree WIP slot is free — one active item per worktree; parallel work requires separate Git worktrees/branches with non-overlapping file ownership.
-4. Claim exactly one item: `transition <ITEM-ID> IN_PROGRESS`. This creates `run-state.md` from the template; existing files are never overwritten.
+4. Claim exactly one item — but only after the user has explicitly confirmed that the task is properly defined (invariant 7); if anything is unclear, ask first and wait for an answer. `transition <ITEM-ID> IN_PROGRESS` creates `run-state.md` from the template; existing files are never overwritten.
 
 Do not start an unrefined `BACKLOG` item. If no safe `READY` item exists, refine the next useful slice or report the blocker.
 
@@ -121,18 +116,18 @@ If verification fails, return to `IN_PROGRESS`, repair within the retry limit (i
 ## Commands
 
 ```bash
-python .ghdl/scripts/ghdl.py init
-python .ghdl/scripts/ghdl.py new --title "..." --type feature --priority P2
-python .ghdl/scripts/ghdl.py transition <ITEM-ID> READY
-python .ghdl/scripts/ghdl.py transition <ITEM-ID> IN_PROGRESS
-python .ghdl/scripts/ghdl.py transition <ITEM-ID> VERIFY
-python .ghdl/scripts/ghdl.py transition <ITEM-ID> DONE
-python .ghdl/scripts/ghdl.py transition <ITEM-ID> BLOCKED --reason "..."
-python .ghdl/scripts/ghdl.py next
-python .ghdl/scripts/ghdl.py board
-python .ghdl/scripts/ghdl.py validate
-python .ghdl/scripts/ghdl.py archive
-python .ghdl/scripts/ghdl.py restore <ITEM-ID>
+ghdl init
+ghdl new --title "..." --type feature --priority P2
+ghdl transition <ITEM-ID> READY
+ghdl transition <ITEM-ID> IN_PROGRESS
+ghdl transition <ITEM-ID> VERIFY
+ghdl transition <ITEM-ID> DONE
+ghdl transition <ITEM-ID> BLOCKED --reason "..."
+ghdl next
+ghdl board
+ghdl validate
+ghdl archive
+ghdl restore <ITEM-ID>
 ```
 
 - `next` — lists `READY` items whose dependencies are `DONE`.
@@ -156,12 +151,12 @@ A blocked item needs `--reason` when blocked and when resumed. The helper detect
 
 ## Maintaining GHDL
 
-After changing the helper, templates, or instructions, run all of:
+After changing the helper, templates, or instructions (in this repository), run all of:
 
 ```bash
-python -c "from pathlib import Path; compile(Path('.ghdl/scripts/ghdl.py').read_text(encoding='utf-8'), 'ghdl.py', 'exec')"
-python -m unittest discover -s tests -v
-python .ghdl/scripts/ghdl.py validate
+node --check ghdl.js
+npm test
+ghdl validate
 ```
 
 ## Final report

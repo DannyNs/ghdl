@@ -1,11 +1,11 @@
-# GHDL 3.0.0 — Graph Harness Development Lifecycle
+# GHDL 4.0.0 — Graph Harness Development Lifecycle
 
-GHDL is a small, tool-agnostic workflow for planning, implementing, and verifying repository changes: a persistent backlog with explicit dependencies and evidence-based completion. The helper uses only the Python standard library; it does not call a model or access the network. GHDL defines and validates workflow state — it does not execute tasks, spawn agents, or guarantee parallel execution.
+GHDL is a lightweight, model-agnostic workflow for delivering repository changes as small, verifiable work items: a persistent Kanban backlog plus one execution plan per active item. The helper is a single Node script (Node >= 18 built-ins only; zero runtime dependencies); it does not call a model or access the network. GHDL defines and validates workflow state — it does not execute tasks, spawn agents, or guarantee parallel execution.
 
 ## Install
 
-1. Copy `AGENTS.md` and the complete `.ghdl/` directory into the target repository root.
-2. Run `python .ghdl/scripts/ghdl.py init`.
+1. `npm i -g ghdl` (or install this repository globally: `npm i -g <path-to-this-repo>`).
+2. In the target repository root, run `ghdl init`. This copies `AGENTS.md` (only if missing) and creates `ghdl/PRODUCT.md`, `ghdl/BOARD.md`, `ghdl/items/`, and `ghdl/archive/INDEX.md`; existing files are never overwritten.
 3. Complete `ghdl/PRODUCT.md` (outcome, users/workflows, boundaries, constraints, quality bar). If you find it unfilled, the agent will complete it itself per AGENTS.md.
 4. Give the requested change to the coding agent. `AGENTS.md` is the single source of truth for workflow, commands, transitions, and read boundaries — follow it when this file and it differ.
 
@@ -16,34 +16,33 @@ Each work item has a `task.md` contract (scope, acceptance criteria, dependencie
 ## Project layout
 
 ```text
-AGENTS.md                         # process instruction (workflow, commands, boundaries)
-.ghdl/                            # read-only framework distribution; inspect only when maintaining GHDL itself
-  scripts/ghdl.py                 # standard-library state and board helper
-  templates/                      # PRODUCT.md, task.md, run-state.md
+AGENTS.md                         # process instruction (copied by `ghdl init`)
 ghdl/                             # all writable project state
   PRODUCT.md                      # durable product direction
-  BOARD.md                        # generated Kanban view (never edit manually)
+  BOARD.md                        # generated Kanban view — never edit manually
   items/<ITEM-ID>/                # task.md + run-state.md per item
   archive/INDEX.md                # routine archive discovery entry point
 ```
 
+The framework itself ships in the installed `ghdl` npm package (single script + templates); repositories carry no framework copy.
+
 ## Commands
 
-All commands run from the repository root; use `python3` or `py -3` if `python` does not invoke Python 3.
+All commands run from the repository root as `ghdl <command>`:
 
 ```bash
-python .ghdl/scripts/ghdl.py init
-python .ghdl/scripts/ghdl.py new --title "Add user sign-in" --type feature --priority P1
-python .ghdl/scripts/ghdl.py transition <ITEM-ID> READY
-python .ghdl/scripts/ghdl.py transition <ITEM-ID> IN_PROGRESS
-python .ghdl/scripts/ghdl.py transition <ITEM-ID> VERIFY
-python .ghdl/scripts/ghdl.py transition <ITEM-ID> DONE
-python .ghdl/scripts/ghdl.py transition <ITEM-ID> BLOCKED --reason "Waiting for API contract"
-python .ghdl/scripts/ghdl.py next
-python .ghdl/scripts/ghdl.py board
-python .ghdl/scripts/ghdl.py validate
-python .ghdl/scripts/ghdl.py archive
-python .ghdl/scripts/ghdl.py restore <ITEM-ID>
+ghdl init
+ghdl new --title "Add user sign-in" --type feature --priority P1
+ghdl transition <ITEM-ID> READY
+ghdl transition <ITEM-ID> IN_PROGRESS
+ghdl transition <ITEM-ID> VERIFY
+ghdl transition <ITEM-ID> DONE
+ghdl transition <ITEM-ID> BLOCKED --reason "Waiting for API contract"
+ghdl next
+ghdl board
+ghdl validate
+ghdl archive
+ghdl restore <ITEM-ID>
 ```
 
 Command semantics, allowed transitions, and worktree rules are defined in AGENTS.md → Commands. `next` lists unblocked `READY` items in priority order; fix all `validate` errors before continuing.
@@ -53,7 +52,7 @@ Command semantics, allowed transitions, and worktree rules are defined in AGENTS
 After changing the helper, templates, or instructions:
 
 ```bash
-python -c "from pathlib import Path; compile(Path('.ghdl/scripts/ghdl.py').read_text(encoding='utf-8'), 'ghdl.py', 'exec')"
-python -m unittest discover -s tests -v
-python .ghdl/scripts/ghdl.py validate
+node --check ghdl.js
+npm test
+ghdl validate
 ```

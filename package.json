@@ -1,0 +1,27 @@
+{
+  "name": "ghdl",
+  "version": "4.0.0",
+  "description": "Graph Harness Development Lifecycle — a lightweight, model-agnostic workflow for delivering repository changes as small, verifiable work items.",
+  "type": "module",
+  "bin": {
+    "ghdl": "./ghdl.js"
+  },
+  "files": [
+    "ghdl.js",
+    "templates/",
+    "AGENTS.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\""
+  },
+  "license": "MIT",
+  "keywords": [
+    "workflow",
+    "kanban",
+    "ai-agents",
+    "development-lifecycle"
+  ]
+}
