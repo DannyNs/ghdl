@@ -169,28 +169,6 @@ function passAllNodes(itemId) {
   }
 }
 
-function claimAndVerify(itemId) {
-  runGhdl(["transition", itemId, "READY"]);
-  runGhdl(["transition", itemId, "IN_PROGRESS"]);
-  passImplementationNodes(itemId);
-  runGhdl(["transition", itemId, "VERIFY"]);
-}
-
-// Rewrites '- <field>: ...' bullets in the '## Token usage' section.
-function rewriteTokenFields(itemId, values) {
-  const filePath = path.join(itemDir(itemId), "run-state.md");
-  let lines = fs.readFileSync(filePath, "utf8").split("\n");
-  for (const [field, value] of Object.entries(values)) {
-    for (let index = 0; index < lines.length; index++) {
-      if (lines[index].trim().startsWith(`- ${field}:`)) {
-        lines[index] = `- ${field}: ${value}`;
-        break;
-      }
-    }
-  }
-  fs.writeFileSync(filePath, lines.join("\n") + "\n", "utf8");
-}
-
 function prepareDoneEvidence(itemId) {
   passAllNodes(itemId);
   const filePath = path.join(itemDir(itemId), "run-state.md");
@@ -242,23 +220,6 @@ function prepareDoneEvidence(itemId) {
     "Automated coverage proves the criterion",
   ]);
   rewriteRow("AC-1", ["AC-1", "PASS", "Verified by focused integration test"]);
-
-  function setTokenField(field, value) {
-    for (let index = 0; index < lines.length; index++) {
-      if (lines[index].trim() === `- ${field}: PENDING`) {
-        lines[index] = `- ${field}: ${value}`;
-        return;
-      }
-    }
-    assert.fail(`Token field ${field} not found`);
-  }
-
-  setTokenField("Provider/model", "test-provider");
-  setTokenField("Input tokens (prompt)", "1200");
-  setTokenField("Output tokens (completion)", "300");
-  setTokenField("Total tokens", "1500");
-  setTokenField("Measurement source", "provider API usage metadata");
-
   fs.writeFileSync(filePath, lines.join("\n") + "\n", "utf8");
 }
 
@@ -434,96 +395,6 @@ test("DONE requires all nodes, checks, and acceptance evidence", () => {
   runGhdl(["transition", itemId, "VERIFY"]);
   runGhdl(["transition", itemId, "DONE"], 2);
   prepareDoneEvidence(itemId);
-  runGhdl(["transition", itemId, "DONE"]);
-  runGhdl(["validate"]);
-});
-
-test("DONE blocks while token usage is incomplete", () => {
-  init();
-  const [itemId] = newItem("Token gate");
-  claimAndVerify(itemId);
-  prepareDoneEvidence(itemId);
-
-  // PENDING values block DONE...
-  rewriteTokenFields(itemId, {
-    "Provider/model": "PENDING",
-    "Input tokens (prompt)": "PENDING",
-    "Output tokens (completion)": "PENDING",
-    "Total tokens": "PENDING",
-    "Measurement source": "PENDING",
-  });
-  const pending = runGhdl(["transition", itemId, "DONE"], 2);
-  assert.ok(pending.stderr.includes("token usage"));
-
-  // ...and completing the section unblocks it.
-  rewriteTokenFields(itemId, {
-    "Provider/model": "test-provider",
-    "Input tokens (prompt)": "1200",
-    "Output tokens (completion)": "300",
-    "Total tokens": "1500",
-    "Measurement source": "provider API usage metadata",
-  });
-  runGhdl(["transition", itemId, "DONE"]);
-
-  // A missing section is rejected the same way.
-  const [secondId] = newItem("Missing token section");
-  claimAndVerify(secondId);
-  prepareDoneEvidence(secondId);
-  const filePath = path.join(itemDir(secondId), "run-state.md");
-  fs.writeFileSync(
-    filePath,
-    fs
-      .readFileSync(filePath, "utf8")
-      .replace(/## Token usage\n[\s\S]*?(?=\n## )/, ""),
-    "utf8",
-  );
-  const missing = runGhdl(["transition", secondId, "DONE"], 2);
-  assert.ok(missing.stderr.includes("Token usage"));
-  runGhdl(["validate"]);
-});
-
-test("DONE rejects token totals that do not add up", () => {
-  init();
-  const [itemId] = newItem("Token arithmetic");
-  claimAndVerify(itemId);
-  prepareDoneEvidence(itemId);
-
-  rewriteTokenFields(itemId, { "Total tokens": "1600" });
-  const mismatch = runGhdl(["transition", itemId, "DONE"], 2);
-  assert.ok(mismatch.stderr.includes("must equal input"));
-
-  rewriteTokenFields(itemId, {
-    "Input tokens (prompt)": "not-a-number",
-  });
-  const badCount = runGhdl(["transition", itemId, "DONE"], 2);
-  assert.ok(badCount.stderr.includes("non-negative integer or UNAVAILABLE"));
-
-  rewriteTokenFields(itemId, {
-    "Input tokens (prompt)": "1200",
-    "Total tokens": "1500",
-  });
-  runGhdl(["transition", itemId, "DONE"]);
-  runGhdl(["validate"]);
-});
-
-test("DONE accepts UNAVAILABLE token usage only with a reason", () => {
-  init();
-  const [itemId] = newItem("Token unavailable");
-  claimAndVerify(itemId);
-  prepareDoneEvidence(itemId);
-
-  rewriteTokenFields(itemId, {
-    "Input tokens (prompt)": "UNAVAILABLE",
-    "Output tokens (completion)": "UNAVAILABLE",
-    "Total tokens": "UNAVAILABLE",
-  });
-  const noReason = runGhdl(["transition", itemId, "DONE"], 2);
-  assert.ok(noReason.stderr.includes("Measurement source"));
-
-  rewriteTokenFields(itemId, {
-    "Measurement source":
-      "UNAVAILABLE \u2014 provider did not report usage metadata",
-  });
   runGhdl(["transition", itemId, "DONE"]);
   runGhdl(["validate"]);
 });

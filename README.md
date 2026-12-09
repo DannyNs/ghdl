@@ -11,7 +11,7 @@ GHDL is a lightweight, model-agnostic workflow for delivering repository changes
 
 ## Execution model
 
-Each work item has a `task.md` contract (scope, acceptance criteria, dependencies). When work starts, the helper creates one `run-state.md` containing the execution DAG, node statuses, attempts, checks, acceptance evidence, token usage, and blockers; that table is the single source of truth for progress. `BOARD.md` is generated from metadata — never edit it manually.
+Each work item has a `task.md` contract (scope, acceptance criteria, dependencies). When work starts, the helper creates one `run-state.md` containing the execution DAG, node statuses, attempts, checks, acceptance evidence, and blockers; that table is the single source of truth for progress. `BOARD.md` is generated from metadata — never edit it manually.
 
 ## Project layout
 
