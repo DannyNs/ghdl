@@ -80,6 +80,14 @@
 | AC-4         | PASS   | all nine subcommands exercised via installed global `ghdl`: init/new/transition(READY,IN_PROGRESS,CANCELLED-rejected)/next/board/validate/archive/restore; exit codes 0 on success and 2 on GHDL errors (e.g. READY without AC → 2, illegal transition → 2); `--help` lists all nine commands                                                                                                                                            |
 | AC-5         | PASS   | `.ghdl/` deleted from repo; grep for `python`/`.ghdl/` across AGENTS.md, README.md, package.json, ghdl.js, templates/, tests/ → no matches; both docs use `ghdl <command>`; installed `ghdl validate` in this repo → "GHDL validation PASS", exit 0                                                                                                                                                                                      |
 
+## Token usage
+
+- Provider/model: UNAVAILABLE
+- Input tokens (prompt): UNAVAILABLE
+- Output tokens (completion): UNAVAILABLE
+- Total tokens: UNAVAILABLE
+- Measurement source: UNAVAILABLE — completed before token accounting existed; no provider usage metadata was recorded
+
 ## Decisions and replanning
 
 - Revision changes and reasons:

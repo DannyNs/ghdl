@@ -79,6 +79,14 @@
 | AC-4         | PASS   | post-amend `git status --short` empty (clean tree); local main = origin/main + exactly 2 commits (conversion `950c1ee` + repo prep) — fast-forward, no history rewrite  |
 | AC-5         | PASS   | no push performed; `git ls-remote origin refs/heads/main` still reports baseline 6152a9848f650a6fcb5e53317dacec17a5ee6b7d                                               |
 
+## Token usage
+
+- Provider/model: UNAVAILABLE
+- Input tokens (prompt): UNAVAILABLE
+- Output tokens (completion): UNAVAILABLE
+- Total tokens: UNAVAILABLE
+- Measurement source: UNAVAILABLE — completed before token accounting existed; no provider usage metadata was recorded
+
 ## Decisions and replanning
 
 - Revision changes and reasons: none — plan executed as written.

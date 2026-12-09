@@ -75,6 +75,14 @@
 | ------------ | ------- | -------- |
 | AC-1         | PENDING |          |
 
+## Token usage
+
+- Provider/model: PENDING
+- Input tokens (prompt): PENDING
+- Output tokens (completion): PENDING
+- Total tokens: PENDING
+- Measurement source: PENDING
+
 ## Decisions and replanning
 
 - Revision changes and reasons:

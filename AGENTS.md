@@ -18,6 +18,15 @@ GHDL is a lightweight, model-agnostic workflow for delivering repository changes
 6. **No secrets in state files.** Never write secrets, credentials, or private user data into task/run files. When higher-priority safety instructions conflict with this process, follow them.
 7. **Confirm and clarify with the user.** Before starting implementation of any item, you MUST present its task contract (outcome, scope, acceptance criteria) to the user and ask whether the task is properly defined; wait for an explicit affirmative answer before claiming it (`transition <ITEM-ID> IN_PROGRESS`). Never infer confirmation from silence or prior approval. At any stage, if anything in the request, scope, constraints, or acceptance criteria is unclear, ambiguous, or has multiple plausible interpretations, you MUST stop and ask a clarifying question — never guess or silently pick an interpretation.
 
+## Token accounting (required)
+
+- Every work item MUST include completed token usage in `run-state.md` before transitioning to DONE.
+- Record actual input and output token counts reported by the model provider or inference runtime; aggregate usage across all model calls made for the work item, including retries and subagent calls.
+- Never ask the LLM to estimate or self-report token consumption.
+- Total tokens MUST equal input tokens + output tokens.
+- Record the provider/model and measurement source (where the counts came from).
+- If actual usage metadata is unavailable, explicitly record `UNAVAILABLE` with the reason in the Measurement source field. Never invent or estimate counts.
+
 ## Code quality (KISS · DRY · YAGNI)
 
 - **Keep solutions simple (KISS).** Prefer the simplest implementation that fully satisfies the requirements; avoid unnecessary abstractions, indirection, configuration options, frameworks, and architectural complexity, and do not solve hypothetical problems. When you have enough information, make a decision and execute — avoid overthinking, unnecessary analysis, and repetitive reasoning loops.
@@ -102,6 +111,7 @@ The `verify` and `review` nodes are the verification/review gates; do not add a 
 - every node is `PASS` with evidence (invariant 3);
 - every acceptance criterion has `PASS` evidence;
 - every required check passed, and every assessed optional check is `PASS` or justified `N/A`;
+- the run-state token usage section is complete: actual counts with total = input + output, or explicit `UNAVAILABLE` with a reason (see Token accounting);
 - the `review` node confirms the complete diff has no unresolved critical issue, unrelated changes, or unsupported claims.
 
 If verification fails, return to `IN_PROGRESS`, repair within the retry limit (invariant 4), then repeat verification. If safe completion is impossible, use `BLOCKED` and preserve evidence.

@@ -540,6 +540,31 @@ export function createContext(root = process.cwd()) {
     return result;
   }
 
+  // Token usage is a bullet list under '## Token usage', not a table.
+  const TOKEN_FIELDS = [
+    "Provider/model",
+    "Input tokens (prompt)",
+    "Output tokens (completion)",
+    "Total tokens",
+    "Measurement source",
+  ];
+
+  function parseTokenUsage(runState) {
+    const fields = {};
+    let inSection = false;
+    for (const line of runState.split("\n")) {
+      if (/^##\s+token usage\s*$/i.test(line.trim())) {
+        inSection = true;
+        continue;
+      }
+      if (inSection && /^##\s/.test(line.trim())) break;
+      if (!inSection) continue;
+      const match = /^\s*-\s*(.+?):\s*(.*?)\s*$/.exec(line);
+      if (match) fields[match[1].trim()] = match[2];
+    }
+    return fields;
+  }
+
   function validateRunState(itemId, itemContent, options = {}) {
     const requireImplementation = options.requireImplementation ?? false;
     const requireDone = options.requireDone ?? false;
@@ -737,6 +762,52 @@ export function createContext(root = process.cwd()) {
         if (!check.command.trim() || !check.evidence.trim()) {
           throw new GHDLError(
             `${itemId}: check '${name}' needs an exact command/procedure and evidence or N/A reason`,
+          );
+        }
+      }
+
+      const tokens = parseTokenUsage(state);
+      for (const field of TOKEN_FIELDS) {
+        if (!(field in tokens)) {
+          throw new GHDLError(
+            `${itemId}: run-state.md is missing the '## Token usage' section or its '${field}' field`,
+          );
+        }
+        const value = tokens[field].trim();
+        if (!value || value.toUpperCase() === "PENDING") {
+          throw new GHDLError(
+            `${itemId}: token usage field '${field}' must be completed before DONE (record actual counts or UNAVAILABLE with a reason)`,
+          );
+        }
+      }
+      const countFields = TOKEN_FIELDS.slice(1, 4);
+      let unavailable = false;
+      for (const field of countFields) {
+        const value = tokens[field].trim();
+        if (value.toUpperCase() === "UNAVAILABLE") {
+          unavailable = true;
+          continue;
+        }
+        if (!/^\d+$/.test(value)) {
+          throw new GHDLError(
+            `${itemId}: token usage field '${field}' must be a non-negative integer or UNAVAILABLE`,
+          );
+        }
+      }
+      if (unavailable) {
+        const source = tokens["Measurement source"].trim();
+        if (!/unavailable/i.test(source)) {
+          throw new GHDLError(
+            `${itemId}: token usage is UNAVAILABLE, so Measurement source must say UNAVAILABLE with the reason`,
+          );
+        }
+      } else {
+        const [inputTokens, outputTokens, totalTokens] = countFields.map(
+          (field) => Number.parseInt(tokens[field].trim(), 10),
+        );
+        if (totalTokens !== inputTokens + outputTokens) {
+          throw new GHDLError(
+            `${itemId}: token usage total ${totalTokens} must equal input ${inputTokens} + output ${outputTokens}`,
           );
         }
       }
